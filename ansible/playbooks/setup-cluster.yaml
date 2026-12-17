@@ -52,3 +52,6 @@
         name: master
         tasks_from: apply-calico-firewall.yaml
       tags: install_calico
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

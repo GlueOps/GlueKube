@@ -15,5 +15,5 @@
         name: master
         tasks_from: rotate-master-nodes.yaml
 
-
-
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

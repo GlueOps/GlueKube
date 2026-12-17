@@ -10,7 +10,10 @@
 # ansible-core, not the `ansible` distribution: the collections this repo needs are pinned in
 # requirements.yml and installed with ansible-galaxy, so pulling the batteries-included package
 # would silently shadow those pins with whatever version it happens to bundle.
-ansible-core==2.22.0
+#
+# Held below 2.22 (renovate.json): 2.22 needs python >= 3.13 and the bastion, Ubuntu 24.04, has 3.12.
+# 2.21 in turn crashes on python 3.15, so CI and the container image stay on 3.14.
+ansible-core==2.21.7
 
 # community.general.json_query -- playbooks/setup-cluster.yaml's node label/taint lookup and
 # roles/master/tasks/sync.yaml. Controller-side, so it is needed on the bastion.

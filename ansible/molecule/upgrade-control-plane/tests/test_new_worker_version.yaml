@@ -40,3 +40,9 @@
           {{ upgrade_to_kubernetes_version }}), {{ old_worker }} runs
           {{ worker_versions.results[1].stdout }} (expected {{ upgrade_from_kubernetes_version }})
         quiet: true
+
+    - name: The ConfigMap records both worker versions
+      ansible.builtin.include_tasks: assert-gluekube-versions.yaml
+      vars:
+        expected_control_plane: ["{{ upgrade_to_kubernetes_version }}"]
+        expected_workers: ["{{ upgrade_from_kubernetes_version }}", "{{ upgrade_to_kubernetes_version }}"]

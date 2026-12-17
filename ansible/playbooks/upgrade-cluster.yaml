@@ -228,4 +228,5 @@
         seconds: 60
         prompt: "Node {{ inventory_hostname }} is back online. Pausing before starting with the next node."
 
-
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

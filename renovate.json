@@ -8,6 +8,18 @@
       "allowedVersions": "<3.15"
     },
     {
+      "description": "The same hold for the python CI runs ansible-core on (setup-python in molecule_test.yaml). #276 took it to 3.15.",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.15"
+    },
+    {
+      "description": "ansible-core 2.22 needs python >= 3.13, and the molecule bastion is Ubuntu 24.04 with 3.12, so every bastion build fails in pip. #306 already took it to 2.22 once. Lift this once the bastion has a newer python.",
+      "matchDatasources": ["pypi"],
+      "matchPackageNames": ["ansible-core"],
+      "allowedVersions": "<2.22"
+    },
+    {
       "description": "containerd/Docker pins. Bumping one only reaches existing nodes through `make upgrade`, which drains each node whose runtime moves, so these are never automerged.",
       "matchDatasources": ["deb"],
       "matchFileNames": ["Dockerfile"],

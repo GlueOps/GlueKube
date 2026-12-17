@@ -45,6 +45,12 @@
           workers alone
         quiet: true
 
+    - name: The ConfigMap records the new control plane and the old worker
+      ansible.builtin.include_tasks: assert-gluekube-versions.yaml
+      vars:
+        expected_control_plane: ["{{ upgrade_to_kubernetes_version }}"]
+        expected_workers: ["{{ upgrade_from_kubernetes_version }}"]
+
     # Member count alone passes on a stopped or crash-looping member, or one still on the old
     # image. Every member must answer healthy, from all three masters' endpoints.
     #

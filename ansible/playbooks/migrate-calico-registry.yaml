@@ -55,3 +55,6 @@
           - daemonset/calico-node
           - --timeout=600s
       changed_when: false
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

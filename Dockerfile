@@ -74,5 +74,10 @@ RUN mkdir -p /opt/gluekube/apt-keys && cd /opt/gluekube/apt-keys && \
       gpg --dearmor --yes -o "$1.gpg" "$1.asc" && rm "$1.asc" || exit 1; \
     done
 
+# GlueKube release this image was built from, passed in by container_image.yaml as the git tag.
+# Kept last so a new version does not invalidate the layers above.
+ARG GLUEKUBE_VERSION=dev
+ENV GLUEKUBE_VERSION=${GLUEKUBE_VERSION}
+
 # Define default command
 CMD ["bash"]
