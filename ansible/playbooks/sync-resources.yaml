@@ -56,3 +56,6 @@
       vars:
         master_hostendpoint_nodes_to_remove: "{{ nodes_to_remove_list | default([]) }}"
       tags: install_calico
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

@@ -120,3 +120,6 @@
           - deployment/local-path-provisioner
           - --timeout=180s
       changed_when: false
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

@@ -322,3 +322,6 @@
         etcd_defrag_used_pct: >-
           {{ ((etcd_defrag_sizes.stdout | from_json).dbSize | dict2items | map(attribute='value') | max)
              * 100 // (etcd_defrag_sizes.stdout | from_json).quota }}
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

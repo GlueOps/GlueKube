@@ -1,0 +1,86 @@
+---
+# Writes the gluekube-versions ConfigMap (kube-system): which Kubernetes version each half of the
+# cluster runs, and the GlueKube release that last operated on it. Imported last by every playbook
+# that operates on the cluster, so `setup` creates it and everything after keeps it current.
+#
+# The node versions are read off the live nodes, not from kubernetes_version: after `make
+# upgrade-control-plane` the workers are deliberately behind it. Where nodes of one kind differ (a
+# `sync` that joined new workers before the old ones are gone), every version is listed, comma
+# separated.
+#
+# hosts: masters, not orchestrator: a master rotation can have removed the elected orchestrator by
+# the time this runs. So each master is asked again, and the first one that qualifies writes.
+#
+# tags: always, so partial runs (`make label-taint-nodes`) record too.
+- name: Record the cluster versions
+  hosts: masters
+  become: true
+  gather_facts: false
+  tags: always
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  tasks:
+    # Its own apiserver answers AND lists it as a node, which a master that was just rotated out
+    # does not. failed_when/ignore_unreachable: one that is gone only means "not this one".
+    - name: Check which masters are serving members of the cluster
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --server=https://127.0.0.1:6443
+          - --request-timeout=10s
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - --output=name
+      register: record_versions_probe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: false
+
+    - name: A master is available to record the versions from
+      ansible.builtin.assert:
+        that: record_versions_masters | length > 0
+        fail_msg: >-
+          The gluekube-versions ConfigMap was not updated: no master in this run has a working
+          apiserver that lists it as a node.
+        quiet: true
+      run_once: true
+
+    - name: Write the gluekube-versions ConfigMap
+      ansible.builtin.shell: |
+        set -euo pipefail
+        kubectl --server=https://127.0.0.1:6443 --request-timeout=30s get nodes -o json \
+          | jq --arg gluekube_version "$GLUEKUBE_VERSION" '
+              def versions: map(.status.nodeInfo.kubeletVersion) | unique | join(",");
+              def is_master: .metadata.labels | has("node-role.kubernetes.io/control-plane");
+              {
+                apiVersion: "v1",
+                kind: "ConfigMap",
+                metadata: {name: "gluekube-versions", namespace: "kube-system"},
+                data: {
+                  control_plane_node_version: (.items | map(select(is_master)) | versions),
+                  worker_nodes_version: (.items | map(select(is_master | not)) | versions),
+                  gluekube_version: $gluekube_version
+                }
+              }' \
+          | kubectl --server=https://127.0.0.1:6443 --request-timeout=30s apply -f -
+      args:
+        executable: /bin/bash
+      environment:
+        # Set in the container image to its release tag. `dev` anywhere else, e.g. a checkout.
+        GLUEKUBE_VERSION: "{{ lookup('env', 'GLUEKUBE_VERSION') | default('dev', true) }}"
+      register: record_versions_apply
+      retries: 5
+      delay: 10
+      until: record_versions_apply.rc == 0
+      changed_when: "'unchanged' not in record_versions_apply.stdout"
+      when: inventory_hostname == record_versions_masters | first
+  vars:
+    record_versions_masters: >-
+      {{ ansible_play_hosts_all
+         | select('in', hostvars | dict2items
+                        | selectattr('value.record_versions_probe.rc', 'defined')
+                        | selectattr('value.record_versions_probe.rc', 'equalto', 0)
+                        | map(attribute='key') | list)
+         | list }}

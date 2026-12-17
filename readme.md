@@ -617,6 +617,17 @@ first on the starred ones and stops the run if a variable or the inventory shape
 | reclaim etcd disk space (defragment) | `make defrag-etcd` — see [defragmenting etcd](#defragmenting-etcd) | |
 | check the network before any of the above | `playbooks/check-network-connectivity.yaml` | |
 
+Every one of these except the network check ends by updating the `gluekube-versions` ConfigMap in
+`kube-system`, which `setup-cluster.yaml` creates (`playbooks/record-versions.yaml`):
+
+| key | value |
+|---|---|
+| `control_plane_node_version` | kubelet version of the masters, read from the live nodes |
+| `worker_nodes_version` | the same for the workers. It stays behind after `make upgrade-control-plane`, and lists every version, comma separated, while old and new workers coexist |
+| `gluekube_version` | release of the GlueKube image that ran last (`GLUEKUBE_VERSION`), `dev` outside a released image |
+
+A run that fails partway does not update it; the next successful one does.
+
 **There is no etcd backup or restore path in this repository.** Nothing here snapshots etcd before
 an upgrade and there is no playbook to restore one, so an upgrade is not recoverable from within
 this tooling — take a snapshot yourself, or restore from the platform's own backups. Adding it is

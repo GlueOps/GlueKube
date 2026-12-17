@@ -29,3 +29,6 @@
         name: master
         tasks_from: rotate-certs-with-config.yaml
       tags: rotate-certs-with-config
+
+- name: Record the cluster versions
+  ansible.builtin.import_playbook: record-versions.yaml

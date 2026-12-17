@@ -40,3 +40,19 @@
           {{ upgrade_to_kubernetes_version }}), {{ old_worker }} runs
           {{ worker_versions.results[1].stdout }} (expected {{ upgrade_from_kubernetes_version }})
         quiet: true
+
+    - name: Read the gluekube-versions ConfigMap
+      ansible.builtin.shell: |
+        export KUBECONFIG=/etc/kubernetes/admin.conf
+        kubectl -n kube-system get configmap gluekube-versions -o jsonpath='{.data}'
+      register: gluekube_versions
+      changed_when: false
+
+    - name: The ConfigMap records both worker versions
+      ansible.builtin.assert:
+        that:
+          - (gluekube_versions.stdout | from_json).control_plane_node_version == upgrade_to_kubernetes_version
+          - (gluekube_versions.stdout | from_json).worker_nodes_version == [upgrade_from_kubernetes_version, upgrade_to_kubernetes_version] | join(',')
+          - (gluekube_versions.stdout | from_json).gluekube_version | length > 0
+        fail_msg: "gluekube-versions holds {{ gluekube_versions.stdout }}"
+        quiet: true
