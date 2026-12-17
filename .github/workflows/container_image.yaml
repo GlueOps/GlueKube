@@ -73,8 +73,10 @@ jobs:
           provenance: mode=max
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          # refetch the apt keys on every build, not from cache
+          # GLUEKUBE_VERSION: the release tag (the branch name on a manual run), kept as an env var in the image
+          # APT_KEYS_CACHE_BUST: refetch the apt keys on every build, not from cache
           build-args: |
+            GLUEKUBE_VERSION=${{ github.ref_name }}
             APT_KEYS_CACHE_BUST=${{ github.run_id }}-${{ github.run_attempt }}
 
       # this image runs with cluster-admin against real clusters. the attestation is what
