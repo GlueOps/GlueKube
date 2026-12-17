@@ -30,3 +30,9 @@
           - kubelet_versions.values() | reject('equalto', upgrade_to_kubernetes_version) | list | length == 0
         fail_msg: "Expected every node on {{ upgrade_to_kubernetes_version }}: {{ node_versions.stdout_lines }}"
         quiet: true
+
+    - name: The ConfigMap is back to a single worker version
+      ansible.builtin.include_tasks: assert-gluekube-versions.yaml
+      vars:
+        expected_control_plane: ["{{ upgrade_to_kubernetes_version }}"]
+        expected_workers: ["{{ upgrade_to_kubernetes_version }}"]

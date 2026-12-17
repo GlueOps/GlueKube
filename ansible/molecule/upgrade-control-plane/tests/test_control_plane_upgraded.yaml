@@ -45,21 +45,11 @@
           workers alone
         quiet: true
 
-    - name: Read the gluekube-versions ConfigMap
-      ansible.builtin.shell: |
-        export KUBECONFIG=/etc/kubernetes/admin.conf
-        kubectl -n default get configmap gluekube-versions -o jsonpath='{.data}'
-      register: gluekube_versions
-      changed_when: false
-
     - name: The ConfigMap records the new control plane and the old worker
-      ansible.builtin.assert:
-        that:
-          - (gluekube_versions.stdout | from_json).control_plane_node_version == upgrade_to_kubernetes_version
-          - (gluekube_versions.stdout | from_json).worker_nodes_version == upgrade_from_kubernetes_version
-          - (gluekube_versions.stdout | from_json).gluekube_version | length > 0
-        fail_msg: "gluekube-versions holds {{ gluekube_versions.stdout }}"
-        quiet: true
+      ansible.builtin.include_tasks: assert-gluekube-versions.yaml
+      vars:
+        expected_control_plane: ["{{ upgrade_to_kubernetes_version }}"]
+        expected_workers: ["{{ upgrade_from_kubernetes_version }}"]
 
     # Member count alone passes on a stopped or crash-looping member, or one still on the old
     # image. Every member must answer healthy, from all three masters' endpoints.

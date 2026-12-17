@@ -622,11 +622,18 @@ the `default` namespace, which `setup-cluster.yaml` creates (`playbooks/record-v
 
 | key | value |
 |---|---|
-| `control_plane_node_version` | kubelet version of the masters, read from the live nodes |
-| `worker_nodes_version` | the same for the workers. It stays behind after `make upgrade-control-plane`, and lists every version, comma separated, while old and new workers coexist |
+| `control_plane_node_versions` | kubelet versions of the masters, read from the live nodes, e.g. `["v1.35.9"]` |
+| `worker_node_versions` | the same for the workers. It stays behind after `make upgrade-control-plane`, and holds every version while old and new workers coexist, e.g. `["v1.34.12","v1.35.9"]`. `[]` with no workers |
 | `gluekube_version` | release of the GlueKube image that ran last (`GLUEKUBE_VERSION`), `dev` outside a released image |
 
-A run that fails partway does not update it; the next successful one does.
+- **parse the two node keys as JSON.** ConfigMap values are strings, so each is a JSON array in a
+  string. in Helm templates use `fromJsonArray`: `fromJson` on an array renders an error map instead
+  of failing.
+- **the arrays are sorted as text, not by version** (`["v1.35.10","v1.35.9"]`), so the first or last
+  entry is not the oldest or newest.
+- **`gluekube_version` is the release that last ran, not the last one that succeeded.** the ConfigMap
+  is written at the end of every run that reaches its last play, even one where some hosts failed and
+  the run exits non-zero.
 
 **There is no etcd backup or restore path in this repository.** Nothing here snapshots etcd before
 an upgrade and there is no playbook to restore one, so an upgrade is not recoverable from within

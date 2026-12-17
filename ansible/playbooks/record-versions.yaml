@@ -1,17 +1,11 @@
 ---
-# Writes the gluekube-versions ConfigMap (default namespace): which Kubernetes version each half of the
-# cluster runs, and the GlueKube release that last operated on it. Imported last by every playbook
-# that operates on the cluster, so `setup` creates it and everything after keeps it current.
+# Writes the gluekube-versions ConfigMap. The keys are described in the readme's "Day-2 operations".
 #
-# The node versions are read off the live nodes, not from kubernetes_version: after `make
-# upgrade-control-plane` the workers are deliberately behind it. Where nodes of one kind differ (a
-# `sync` that joined new workers before the old ones are gone), every version is listed, comma
-# separated.
-#
-# hosts: masters, not orchestrator: a master rotation can have removed the elected orchestrator by
-# the time this runs. So each master is asked again, and the first one that qualifies writes.
-#
-# tags: always, so partial runs (`make label-taint-nodes`) record too.
+# - The node versions come from the live nodes, not from kubernetes_version: after `make
+#   upgrade-control-plane` the workers are deliberately behind it.
+# - hosts: masters, not orchestrator: a master rotation can have removed the elected orchestrator
+#   by the time this runs. So each master is asked again, and the first one that qualifies writes.
+# - tags: always, so partial runs (`make label-taint-nodes`) record too.
 - name: Record the cluster versions
   hosts: masters
   become: true
@@ -52,15 +46,16 @@
         set -euo pipefail
         kubectl --server=https://127.0.0.1:6443 --request-timeout=30s get nodes -o json \
           | jq --arg gluekube_version "$GLUEKUBE_VERSION" '
-              def versions: map(.status.nodeInfo.kubeletVersion) | unique | join(",");
+              # ConfigMap values must be strings, so the lists are stored as JSON
+              def versions: map(.status.nodeInfo.kubeletVersion) | unique | tojson;
               def is_master: .metadata.labels | has("node-role.kubernetes.io/control-plane");
               {
                 apiVersion: "v1",
                 kind: "ConfigMap",
                 metadata: {name: "gluekube-versions", namespace: "default"},
                 data: {
-                  control_plane_node_version: (.items | map(select(is_master)) | versions),
-                  worker_nodes_version: (.items | map(select(is_master | not)) | versions),
+                  control_plane_node_versions: (.items | map(select(is_master)) | versions),
+                  worker_node_versions: (.items | map(select(is_master | not)) | versions),
                   gluekube_version: $gluekube_version
                 }
               }' \
@@ -79,8 +74,8 @@
   vars:
     record_versions_masters: >-
       {{ ansible_play_hosts_all
-         | select('in', hostvars | dict2items
-                        | selectattr('value.record_versions_probe.rc', 'defined')
-                        | selectattr('value.record_versions_probe.rc', 'equalto', 0)
-                        | map(attribute='key') | list)
+         | map('extract', hostvars)
+         | selectattr('record_versions_probe.rc', 'defined')
+         | selectattr('record_versions_probe.rc', 'equalto', 0)
+         | map(attribute='inventory_hostname')
          | list }}
