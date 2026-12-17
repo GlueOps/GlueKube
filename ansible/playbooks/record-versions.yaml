@@ -1,5 +1,5 @@
 ---
-# Writes the gluekube-versions ConfigMap (kube-system): which Kubernetes version each half of the
+# Writes the gluekube-versions ConfigMap (default namespace): which Kubernetes version each half of the
 # cluster runs, and the GlueKube release that last operated on it. Imported last by every playbook
 # that operates on the cluster, so `setup` creates it and everything after keeps it current.
 #
@@ -57,7 +57,7 @@
               {
                 apiVersion: "v1",
                 kind: "ConfigMap",
-                metadata: {name: "gluekube-versions", namespace: "kube-system"},
+                metadata: {name: "gluekube-versions", namespace: "default"},
                 data: {
                   control_plane_node_version: (.items | map(select(is_master)) | versions),
                   worker_nodes_version: (.items | map(select(is_master | not)) | versions),

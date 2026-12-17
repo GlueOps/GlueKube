@@ -618,7 +618,7 @@ first on the starred ones and stops the run if a variable or the inventory shape
 | check the network before any of the above | `playbooks/check-network-connectivity.yaml` | |
 
 Every one of these except the network check ends by updating the `gluekube-versions` ConfigMap in
-`kube-system`, which `setup-cluster.yaml` creates (`playbooks/record-versions.yaml`):
+the `default` namespace, which `setup-cluster.yaml` creates (`playbooks/record-versions.yaml`):
 
 | key | value |
 |---|---|
