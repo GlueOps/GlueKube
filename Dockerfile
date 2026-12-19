@@ -9,7 +9,7 @@ ENV kubernetes_package_version="1.35.9-1.1"
 # containerd/Docker pins (roles/common/tasks/install-container-runtime.yaml). Tracked by the
 # regex manager in renovate.json; a bump reaches existing nodes through `make upgrade`.
 # renovate: datasource=deb depName=containerd.io registryUrl=https://download.docker.com/linux/ubuntu?suite=noble&components=stable&binaryArch=amd64
-ENV containerd_package_version="2.4.2-4~*"
+ENV containerd_package_version="2.4.3-1~*"
 # renovate: datasource=deb depName=docker-ce registryUrl=https://download.docker.com/linux/ubuntu?suite=noble&components=stable&binaryArch=amd64
 ENV docker_package_version="5:29.10.0-1~*"
 # renovate: datasource=deb depName=docker-buildx-plugin registryUrl=https://download.docker.com/linux/ubuntu?suite=noble&components=stable&binaryArch=amd64
