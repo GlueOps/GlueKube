@@ -53,5 +53,9 @@
         tasks_from: apply-calico-firewall.yaml
       tags: install_calico
 
+# Never fails the run, see the playbook. Before record-versions.yaml, which stays the last play.
+- name: Enroll the nodes into Wazuh
+  ansible.builtin.import_playbook: enroll-wazuh.yaml
+
 - name: Record the cluster versions
   ansible.builtin.import_playbook: record-versions.yaml

@@ -25,7 +25,7 @@ export
 .PHONY: ping-servers check-connectivity setup sync rotate-master-nodes label-taint-nodes \
         rotate-certs-with-config upgrade-cluster upgrade-control-plane \
         migrate-local-path-provisioner \
-        migrate-calico-registry defrag-etcd
+        migrate-calico-registry defrag-etcd enroll-wazuh
 
 ping-servers: .env
 	ansible-playbook -i ansible/inventory/hosts.yaml ansible/playbooks/wait-for-cloud-init.yaml
@@ -84,3 +84,9 @@ migrate-calico-registry: .env
 defrag-etcd: .env
 	@echo "Defragmenting etcd one member at a time, leader last..."
 	ansible-playbook -i ansible/inventory/hosts.yaml ansible/playbooks/defrag-etcd.yaml
+
+# `setup` and `sync` already do this, but only warn when it fails. This enrolls the nodes of an
+# existing cluster without touching anything else, and fails if any node is not enrolled.
+enroll-wazuh: .env
+	@echo "Enrolling the nodes into Wazuh..."
+	ansible-playbook -i ansible/inventory/hosts.yaml ansible/playbooks/enroll-wazuh.yaml -e enroll_wazuh_strict=true

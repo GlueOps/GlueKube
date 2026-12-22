@@ -1,0 +1,89 @@
+---
+# Enrolls every node into Wazuh, with the script and credentials AutoGlue mounts next to the
+# Makefile: wazuh-agent-enroll.sh, and the `wazuh` object in platform.json.
+#
+# Safe to run repeatedly. The script leaves a node that already has an agent key alone, and picks
+# up a node where an earlier run stopped halfway.
+#
+# Imported by setup-cluster.yaml and sync-resources.yaml, where a problem is only reported: a
+# Wazuh outage must not fail a cluster build. `make enroll-wazuh` sets enroll_wazuh_strict, which
+# fails the run instead.
+#
+# no_log on the tasks that handle the credentials, because ansible.log records every task result.
+- name: Enroll the nodes into Wazuh
+  hosts: masters:workers
+  become: true
+  gather_facts: false
+  ignore_unreachable: true
+  vars:
+    enroll_wazuh_strict: false
+    enroll_wazuh_base: "{{ playbook_dir }}/../.."
+    enroll_wazuh_script: "{{ enroll_wazuh_base }}/wazuh-agent-enroll.sh"
+    enroll_wazuh_platform: "{{ enroll_wazuh_base }}/platform.json"
+    enroll_wazuh_credentials: >-
+      {{ (lookup('ansible.builtin.file', enroll_wazuh_platform) | from_json).wazuh | default({}, true)
+         if enroll_wazuh_platform is exists else {} }}
+    enroll_wazuh_available: "{{ enroll_wazuh_credentials | length > 0 and enroll_wazuh_script is file }}"
+    # rc is missing when the node was unreachable or the script could not be copied.
+    enroll_wazuh_ok: "{{ (enroll_wazuh_run | default({})).rc | default(1) == 0 }}"
+  tasks:
+    - name: Wazuh is configured
+      ansible.builtin.assert:
+        that: enroll_wazuh_available or not (enroll_wazuh_strict | bool)
+        fail_msg: >-
+          Cannot enroll the nodes: platform.json has no `wazuh` object or wazuh-agent-enroll.sh is
+          missing. AutoGlue provides both when its OpenBao and Wazuh settings are set.
+        success_msg: >-
+          {{ 'Enrolling the nodes' if enroll_wazuh_available
+             else 'Skipped: AutoGlue supplied no Wazuh credentials' }}
+      run_once: true
+      delegate_to: localhost
+      become: false
+
+    - name: Enroll the node
+      when: enroll_wazuh_available
+      block:
+        - name: Copy the enroll script
+          ansible.builtin.copy:
+            src: "{{ enroll_wazuh_script }}"
+            dest: /usr/local/sbin/wazuh-agent-enroll.sh
+            owner: root
+            group: root
+            mode: "0700"
+
+        # stdin, not an argument, which would show up in ps. The timeout is for a node that hangs;
+        # the script itself gives up on a silent manager after two minutes.
+        - name: Run the enroll script
+          ansible.builtin.command:
+            argv:
+              - timeout
+              - 12m
+              - bash
+              - /usr/local/sbin/wazuh-agent-enroll.sh
+              - --credentials-stdin
+            stdin: "{{ enroll_wazuh_credentials | to_json }}"
+          register: enroll_wazuh_run
+          changed_when: "'Existing agent preserved' not in enroll_wazuh_run.stdout"
+          no_log: true
+      rescue:
+        # The outcome is reported below, for unreachable nodes too, which rescue does not catch.
+        - name: Carry on to the report
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }}: enrollment did not complete"
+
+    # Only the script's own log lines, and the last of stderr if it failed: the rest is apt output.
+    - name: Report the result
+      ansible.builtin.debug:
+        msg: >-
+          {{ [inventory_hostname ~ ': ' ~ ('enrolled in Wazuh' if enroll_wazuh_ok
+              else 'WARNING: NOT enrolled in Wazuh')]
+             + (enroll_wazuh_run.stdout_lines | default([]) | select('match', '^\[') | list)
+             + ([] if enroll_wazuh_ok else (enroll_wazuh_run.stderr_lines | default([]))[-5:]) }}
+      when: enroll_wazuh_available
+
+    - name: The node is enrolled
+      ansible.builtin.assert:
+        that: enroll_wazuh_ok
+        fail_msg: "{{ inventory_hostname }} is not enrolled in Wazuh, see the report above"
+        quiet: true
+      when: enroll_wazuh_strict | bool

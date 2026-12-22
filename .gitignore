@@ -81,3 +81,6 @@ hosts.ini
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Mounted by AutoGlue, like platform.json
+/wazuh-agent-enroll.sh
