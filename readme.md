@@ -615,9 +615,10 @@ first on the starred ones and stops the run if a variable or the inventory shape
 | move local-path-provisioner to Helm — once per pre-existing cluster; until you do, `setup-cluster.yaml` skips the release and says so | `playbooks/migrate-local-path-provisioner.yaml` | |
 | move Calico to the mirrored registries — once per cluster installed before the switch | `playbooks/migrate-calico-registry.yaml` | |
 | reclaim etcd disk space (defragment) | `make defrag-etcd` — see [defragmenting etcd](#defragmenting-etcd) | |
+| enroll the nodes of an existing cluster into Wazuh | `make enroll-wazuh` — see [enrolling nodes into Wazuh](#enrolling-nodes-into-wazuh) | |
 | check the network before any of the above | `playbooks/check-network-connectivity.yaml` | |
 
-Every one of these except the network check ends by updating the `gluekube-versions` ConfigMap in
+Every one of these except the network check and `make enroll-wazuh` ends by updating the `gluekube-versions` ConfigMap in
 the `default` namespace, which `setup-cluster.yaml` creates (`playbooks/record-versions.yaml`):
 
 | key | value |
@@ -640,6 +641,20 @@ an upgrade and there is no playbook to restore one, so an upgrade is not recover
 this tooling — take a snapshot yourself, or restore from the platform's own backups. Adding it is
 tracked separately. (`make defrag-etcd` does take a snapshot, but only for its own run, and there
 is still no restore playbook.)
+
+## enrolling nodes into Wazuh
+
+`playbooks/enroll-wazuh.yaml` installs and enrolls the Wazuh agent on every master and worker. it
+needs two files that AutoGlue mounts into the container: `wazuh-agent-enroll.sh`, and a `wazuh`
+object in `platform.json`. without them it is skipped.
+
+- **`make setup` and `make sync` run it for you**, near the end. a node that cannot be enrolled is a
+  `WARNING` in the output and does not fail the run.
+- **`make enroll-wazuh` runs only this**, for a cluster that already exists. it fails if any node is
+  not enrolled, or if the credentials are missing.
+
+it is safe to run again: an enrolled node is left alone, and a half-finished one is completed. nodes
+need outbound access to `packages.wazuh.com` and to the Wazuh manager, and must be amd64.
 
 ## defragmenting etcd
 
