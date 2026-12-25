@@ -21,6 +21,9 @@ ENV calico_chart_version="v3.31.4"
 ENV ANSIBLE_ROLES_PATH=/opt/gluekube/ansible/roles
 ENV ANSIBLE_LOG_PATH=/opt/gluekube/ansible/ansible.log
 ENV ANSIBLE_HOST_KEY_CHECKING=False
+# Ansible's defaults plus a keepalive (as in ansible/molecule/common/bastion-env.j2). Without it, a node that
+# reboots or drops off the network mid-task can hang the run for hours.
+ENV ANSIBLE_SSH_ARGS="-C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=30 -o ServerAliveCountMax=10"
 
 
 # The pinned controller dependencies, copied before the rest of the tree so a change anywhere
