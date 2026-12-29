@@ -64,7 +64,8 @@ COPY . /opt/gluekube
 # Apt signing keys for the nodes, checked against pinned fingerprints (also in
 # molecule/common/bastion-prepare.yml). APT_KEYS_CACHE_BUST makes each build refetch them.
 # pkgs.k8s.io renews the one Kubernetes key per minor repo, some later than others, so a newer
-# minor's copy is merged in: the latest self-signature sets the expiry. An expired key fails the build.
+# minor's copy is merged in: the latest self-signature sets the expiry. An expired key
+# fails the build, and so does a key with signing subkeys (Docker, Helm) that have all expired.
 # The pin is checked again on the exported keyring: import turns a secret-key block, which the first
 # check does not see, into a trusted key.
 ARG APT_KEYS_CACHE_BUST=
@@ -81,15 +82,15 @@ RUN mkdir -p /opt/gluekube/apt-keys && cd /opt/gluekube/apt-keys && \
       "helm https://packages.buildkite.com/helm-linux/helm-debian/gpgkey DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6" \
     ; do \
       set -- $k && \
-      curl -fsSL --proto '=https' --retry 5 -o "$1.asc" "$2" && \
+      { curl -fsSL --proto '=https' --retry 5 -o "$1.asc" "$2" || { echo "apt key $1: fetching $2 failed" >&2; exit 1; }; } && \
       check_pin "$1.asc" "$3" && \
       gpg --batch --import "$1.asc" && rm "$1.asc" && \
       gpg --batch --yes -o "$1.gpg" --export "$3" && \
       check_pin "$1.gpg" "$3" || exit 1; \
     done && \
     for f in *.gpg; do \
-      validity="$(gpg --show-keys --with-colons "$f" | awk -F: '/^pub/{print $2}')" && \
-      case "$validity" in ''|*[er]*) echo "apt key $f: expired, revoked or unreadable" >&2; exit 1;; esac || exit 1; \
+      gpg --show-keys --with-colons "$f" | awk -F: '/^pub/{p=$2} /^sub/&&$12~/s/{n++; if($2!~/[er]/)ok++} END{exit !(p!=""&&p!~/[er]/&&(!n||ok))}' || \
+        { echo "apt key $f: expired, revoked or unreadable" >&2; exit 1; }; \
     done && \
     rm -rf "$GNUPGHOME"
 
