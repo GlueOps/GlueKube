@@ -793,9 +793,14 @@ nodes trust three apt signing keys: Kubernetes, Docker and Helm. the `Dockerfile
 `/opt/gluekube/apt-keys` and fails the build unless each matches its pinned fingerprint; the
 `apt_keys` role copies them onto nodes before the first apt cache update.
 
-- **a renewal** (same fingerprint, later expiry; the Kubernetes key expires 2026-12-29): once the
+- **a renewal** (same fingerprint, later expiry; the Kubernetes key expires 2029-02-22): once the
   vendor has renewed, cut a release and run `setup` or `upgrade-cluster` on every cluster with it
-  before the old key expires. images built earlier carry the old key.
+  before the old key expires. images built earlier carry the old key. pkgs.k8s.io renews the
+  Kubernetes key per minor repo, so the build merges in the copy from a newer minor, and fails if
+  any key is still expired.
+- **only the keys, on existing nodes:** from the new image, started as for `make setup`. without the
+  inventory `make .env` writes, ansible exits 0 having changed nothing:
+  `make .env && ansible all -i ansible/inventory/hosts.yaml -b -m include_role -a name=apt_keys`
 - **a new key** fails the build until its pin is changed in the `Dockerfile` and in
   `ansible/molecule/common/bastion-prepare.yml`.
 - **from a checkout, not the image:** copy the keys out of a released image first:
