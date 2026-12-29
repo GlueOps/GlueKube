@@ -63,19 +63,36 @@ COPY . /opt/gluekube
 
 # Apt signing keys for the nodes, checked against pinned fingerprints (also in
 # molecule/common/bastion-prepare.yml). APT_KEYS_CACHE_BUST makes each build refetch them.
+# pkgs.k8s.io renews the one Kubernetes key per minor repo, some later than others, so a newer
+# minor's copy is merged in: the latest self-signature sets the expiry. An expired key
+# fails the build, and so does a key with signing subkeys (Docker, Helm) that have all expired.
+# The pin is checked again on the exported keyring: import turns a secret-key block, which the first
+# check does not see, into a trusted key.
 ARG APT_KEYS_CACHE_BUST=
 RUN mkdir -p /opt/gluekube/apt-keys && cd /opt/gluekube/apt-keys && \
+    export GNUPGHOME="$(mktemp -d)" && \
+    check_pin() { \
+      fpr="$(gpg --show-keys --with-colons "$1" | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}')"; \
+      [ "$fpr" = "$2" ] || { echo "apt key $1: got '$fpr', pinned $2" >&2; return 1; }; \
+    } && \
     for k in \
       "kubernetes https://pkgs.k8s.io/core:/stable:/${kubernetes_version%.*}/deb/Release.key DE15B14486CD377B9E876E1A234654DA9A296436" \
+      "kubernetes https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key DE15B14486CD377B9E876E1A234654DA9A296436" \
       "docker https://download.docker.com/linux/ubuntu/gpg 9DC858229FC7DD38854AE2D88D81803C0EBFCD88" \
       "helm https://packages.buildkite.com/helm-linux/helm-debian/gpgkey DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6" \
     ; do \
       set -- $k && \
-      curl -fsSL --proto '=https' --retry 5 -o "$1.asc" "$2" && \
-      fpr="$(gpg --show-keys --with-colons "$1.asc" | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}')" && \
-      { [ "$fpr" = "$3" ] || { echo "apt key $1: got '$fpr', pinned $3" >&2; exit 1; }; } && \
-      gpg --dearmor --yes -o "$1.gpg" "$1.asc" && rm "$1.asc" || exit 1; \
-    done
+      { curl -fsSL --proto '=https' --retry 5 -o "$1.asc" "$2" || { echo "apt key $1: fetching $2 failed" >&2; exit 1; }; } && \
+      check_pin "$1.asc" "$3" && \
+      gpg --batch --import "$1.asc" && rm "$1.asc" && \
+      gpg --batch --yes -o "$1.gpg" --export "$3" && \
+      check_pin "$1.gpg" "$3" || exit 1; \
+    done && \
+    for f in *.gpg; do \
+      gpg --show-keys --with-colons "$f" | awk -F: '/^pub/{p=$2} /^sub/&&$12~/s/{n++; if($2!~/[er]/)ok++} END{exit !(p!=""&&p!~/[er]/&&(!n||ok))}' || \
+        { echo "apt key $f: expired, revoked or unreadable" >&2; exit 1; }; \
+    done && \
+    rm -rf "$GNUPGHOME"
 
 # GlueKube release this image was built from, passed in by container_image.yaml as the git tag.
 # Kept last so a new version does not invalidate the layers above.
