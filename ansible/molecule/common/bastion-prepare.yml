@@ -144,10 +144,14 @@
     export GNUPGHOME="$PWD/.gnupg"
     mkdir -p -m 0700 "$GNUPGHOME"
     curl -fsSL --proto '=https' --retry 5 -o {{ item.name }}.asc "{{ item.url }}"
-    fpr="$(gpg --show-keys --with-colons {{ item.name }}.asc | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}' || true)"
-    [ "$fpr" = "{{ item.fpr }}" ] || { echo "apt key {{ item.name }}: got '$fpr', pinned {{ item.fpr }}" >&2; exit 1; }
+    check_pin() {
+      fpr="$(gpg --show-keys --with-colons "$1" | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}' || true)"
+      [ "$fpr" = "{{ item.fpr }}" ] || { echo "apt key $1: got '$fpr', pinned {{ item.fpr }}" >&2; exit 1; }
+    }
+    check_pin {{ item.name }}.asc
     gpg --batch --import {{ item.name }}.asc
     gpg --batch --yes -o {{ item.name }}.gpg --export {{ item.fpr }}
+    check_pin {{ item.name }}.gpg
     rm {{ item.name }}.asc
   args:
     executable: /bin/bash

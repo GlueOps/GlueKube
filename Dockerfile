@@ -65,9 +65,15 @@ COPY . /opt/gluekube
 # molecule/common/bastion-prepare.yml). APT_KEYS_CACHE_BUST makes each build refetch them.
 # pkgs.k8s.io renews the one Kubernetes key per minor repo, some later than others, so a newer
 # minor's copy is merged in: the latest self-signature sets the expiry. An expired key fails the build.
+# The pin is checked again on the exported keyring: import turns a secret-key block, which the first
+# check does not see, into a trusted key.
 ARG APT_KEYS_CACHE_BUST=
 RUN mkdir -p /opt/gluekube/apt-keys && cd /opt/gluekube/apt-keys && \
     export GNUPGHOME="$(mktemp -d)" && \
+    check_pin() { \
+      fpr="$(gpg --show-keys --with-colons "$1" | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}')"; \
+      [ "$fpr" = "$2" ] || { echo "apt key $1: got '$fpr', pinned $2" >&2; return 1; }; \
+    } && \
     for k in \
       "kubernetes https://pkgs.k8s.io/core:/stable:/${kubernetes_version%.*}/deb/Release.key DE15B14486CD377B9E876E1A234654DA9A296436" \
       "kubernetes https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key DE15B14486CD377B9E876E1A234654DA9A296436" \
@@ -76,10 +82,10 @@ RUN mkdir -p /opt/gluekube/apt-keys && cd /opt/gluekube/apt-keys && \
     ; do \
       set -- $k && \
       curl -fsSL --proto '=https' --retry 5 -o "$1.asc" "$2" && \
-      fpr="$(gpg --show-keys --with-colons "$1.asc" | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}')" && \
-      { [ "$fpr" = "$3" ] || { echo "apt key $1: got '$fpr', pinned $3" >&2; exit 1; }; } && \
+      check_pin "$1.asc" "$3" && \
       gpg --batch --import "$1.asc" && rm "$1.asc" && \
-      gpg --batch --yes -o "$1.gpg" --export "$3" || exit 1; \
+      gpg --batch --yes -o "$1.gpg" --export "$3" && \
+      check_pin "$1.gpg" "$3" || exit 1; \
     done && \
     for f in *.gpg; do \
       validity="$(gpg --show-keys --with-colons "$f" | awk -F: '/^pub/{print $2}')" && \
