@@ -124,7 +124,8 @@
     owner: cluster
     group: cluster
 
-# Same keys and pins as the Dockerfile, for roles/apt_keys to copy from.
+# Same keys and pins as the Dockerfile, for roles/apt_keys to copy from. The two kubernetes entries
+# merge into one keyring, see there.
 - name: Make the apt keys directory
   ansible.builtin.file:
     path: "{{ bastion_gluekube_root }}/apt-keys"
@@ -135,15 +136,19 @@
   ansible.builtin.shell: |
     set -euo pipefail
     cd {{ bastion_gluekube_root }}/apt-keys
+    export GNUPGHOME="$PWD/.gnupg"
+    mkdir -p -m 0700 "$GNUPGHOME"
     curl -fsSL --proto '=https' --retry 5 -o {{ item.name }}.asc "{{ item.url }}"
     fpr="$(gpg --show-keys --with-colons {{ item.name }}.asc | awk -F: '/^pub/{p=1;next} /^fpr/&&p{print $10;p=0}' || true)"
     [ "$fpr" = "{{ item.fpr }}" ] || { echo "apt key {{ item.name }}: got '$fpr', pinned {{ item.fpr }}" >&2; exit 1; }
-    gpg --dearmor --yes -o {{ item.name }}.gpg {{ item.name }}.asc
+    gpg --batch --import {{ item.name }}.asc
+    gpg --batch --yes -o {{ item.name }}.gpg --export {{ item.fpr }}
     rm {{ item.name }}.asc
   args:
     executable: /bin/bash
   loop:
     - { name: kubernetes, url: "https://pkgs.k8s.io/core:/stable:/v{{ k8s_minor }}/deb/Release.key", fpr: DE15B14486CD377B9E876E1A234654DA9A296436 }
+    - { name: kubernetes, url: "https://pkgs.k8s.io/core:/stable:/v1.38/deb/Release.key", fpr: DE15B14486CD377B9E876E1A234654DA9A296436 }
     - { name: docker, url: "https://download.docker.com/linux/ubuntu/gpg", fpr: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88 }
     - { name: helm, url: "https://packages.buildkite.com/helm-linux/helm-debian/gpgkey", fpr: DDF78C3E6EBB2D2CC223C95C62BA89D07698DBC6 }
   loop_control:
