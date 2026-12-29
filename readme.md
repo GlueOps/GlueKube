@@ -599,9 +599,8 @@ nodes trust three apt signing keys: Kubernetes, Docker and Helm. the `Dockerfile
   before the old key expires. images built earlier carry the old key. pkgs.k8s.io renews the
   Kubernetes key per minor repo, so the build merges in the copy from a newer minor, and fails if
   any key is still expired.
-- **only the keys, on existing nodes:** from the new image, started as for `make setup`. without the
-  inventory `make .env` writes, ansible exits 0 having changed nothing:
-  `make .env && ansible all -i ansible/inventory/hosts.yaml -b -m include_role -a name=apt_keys`
+- **only the keys, on existing nodes:** `docker run ... <new image> make apt-keys`, started as for
+  `make setup`.
 - **a new key** fails the build until its pin is changed in the `Dockerfile` and in
   `ansible/molecule/common/bastion-prepare.yml`.
 - **from a checkout, not the image:** copy the keys out of a released image first:

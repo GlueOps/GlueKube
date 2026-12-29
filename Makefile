@@ -22,7 +22,7 @@
 -include .env
 export
 
-.PHONY: ping-servers check-connectivity setup sync rotate-master-nodes label-taint-nodes \
+.PHONY: ping-servers check-connectivity setup sync rotate-master-nodes label-taint-nodes apt-keys \
         rotate-certs-with-config upgrade-cluster upgrade-control-plane \
         migrate-local-path-provisioner \
         migrate-calico-registry
@@ -47,6 +47,11 @@ rotate-master-nodes: .env
 
 label-taint-nodes: .env
 	ansible-playbook -i ansible/inventory/hosts.yaml ansible/playbooks/setup-cluster.yaml --tags label_nodes
+
+# Copies the image's apt signing keys to every node and changes nothing else, for when a vendor
+# renews a key.
+apt-keys: .env
+	ansible all -i ansible/inventory/hosts.yaml -b -m include_role -a name=apt_keys
 
 rotate-certs-with-config: .env
 	@echo "Rotating certs with kubeadm config refresh..."
