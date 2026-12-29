@@ -17,8 +17,8 @@ COPY ansible/requirements.txt ansible/requirements.yml /tmp/gluekube-deps/
 
 # Install system dependencies, install Python packages, and clean up in a single layer
 RUN apt-get update && apt-get upgrade -y && \
-    # Install build-essential for pip packages that need compilation
-    apt-get install -y build-essential && \
+    # build-essential for pip packages that need compilation, git for the collections
+    apt-get install -y build-essential git && \
     # ansible-core at the version in requirements.txt, NOT the batteries-included `ansible`
     # distribution this used to install unpinned. There are three machines that run these
     # playbooks -- this container, the CI runner, and the per-scenario bastion molecule builds --

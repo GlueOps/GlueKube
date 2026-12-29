@@ -17,15 +17,24 @@
 # Trimmed to what the repo actually uses (#471). ansible.netcommon, community.crypto and
 # community.docker were listed for years with zero references anywhere in ansible/ -- galaxy
 # still pulls them in if something here depends on them.
+# Installed from GitHub, not Galaxy, on this branch: galaxy.ansible.com was down (503) when the patch
+# release was cut. Each version is the commit of the release tag in its comment. Needs git.
 collections:
-  - name: ansible.posix
-    version: "2.2.2"
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
   # ipaddr/network_in_network, used by playbooks/preflight.yaml. Needs the netaddr python
   # package on the controller as well (Dockerfile and readme install it).
-  - name: ansible.utils
-    version: "6.1.0"
-  - name: community.general
-    version: "13.4.0"
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: eb828fcea5d1edeba76cd8efee4f35520b7b8fb5 # 6.1.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 049524674b13ad9782849c427266935c8ec61954 # 13.4.0
+  # A dependency of community.general, listed so that it does not come from Galaxy either.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
   # The proxmox modules used by molecule/test-cluster. They are NOT in community.general any
   # more: on the 13.2.0 pinned above, community.general.proxmox* are redirect-only stubs that
   # emit a deprecation warning and are scheduled for removal in community.general 15.0.0. Always
@@ -34,9 +43,11 @@ collections:
   # Needs the proxmoxer and requests python packages on the controller as well (Dockerfile and
   # the molecule workflow install them), and ansible-core >= 2.17 -- which in practice means
   # python >= 3.11, since ansible-core 2.18 dropped 3.10. Both CI jobs pin python 3.14.
-  - name: community.proxmox
-    version: "2.0.0"
+  - name: https://github.com/ansible-collections/community.proxmox.git
+    type: git
+    version: 988661033eaba978379f1b47f5324200e262f974 # 2.0.0
   # No longer used by anything: all three molecule scenarios build on Proxmox. Kept pinned so a
   # scenario can be pointed back at Hetzner without re-resolving a version -- drop it, and the
-  - name: kubernetes.core
-    version: "5.5.0"
+  - name: https://github.com/ansible-collections/kubernetes.core.git
+    type: git
+    version: 747964cefea9a642dca0bf1a5cc344c4993b6a31 # 5.5.0

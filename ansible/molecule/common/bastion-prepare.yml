@@ -64,6 +64,7 @@
     name:
       - curl
       - dnsutils
+      - git
       - gnupg
       - jq
       - python3-pip
